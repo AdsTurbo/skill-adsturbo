@@ -49,7 +49,7 @@ Most submission endpoints support `--idempotency-key`. When retrying after netwo
 
 ## callback_id
 
-`--callback-id` is **the caller's own tracking ID** — it is echoed back as-is, making it easy to match the result against your own business order number. It is not a webhook address — the callback URL is configured in the AdsTurbo console, not passed in the request.
+`--callback-id` is **the caller's own tracking ID** — it is echoed back as-is, making it easy to match the result against your own business order number. It is not a webhook address — AdsTurbo does not push results by webhook yet; always poll with `work.py status` / `batch`.
 
 ---
 
@@ -104,4 +104,4 @@ python3 scripts/work.py wait --workspace-id ws_abc123 --timeout 1800
 
 ## callback_id
 
-`--callback-id` 是**调用方自己的追踪 ID**，会原样回传，方便把结果对回自己的业务单号。它不是 webhook 地址——回调地址在 AdsTurbo 控制台配置，不在请求里传。
+`--callback-id` 是**调用方自己的追踪 ID**，会原样回传，方便把结果对回自己的业务单号。它不是 webhook 地址——目前 AdsTurbo 不支持 webhook 推送，结果一律通过 `work.py status` / `batch` 轮询获取。

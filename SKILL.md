@@ -14,7 +14,7 @@ For a single task (just remove a watermark, just generate one image), installing
 
 ## Prerequisites
 
-- Python 3.8+, `pip install -r scripts/requirements.txt`
+- Python 3.8+ (the scripts use the standard library only; nothing to install)
 - An AdsTurbo API key in the environment variable `ADSTURBO_API_KEY` (see below for how to get one)
 - Optional `ADSTURBO_BASE_URL`, defaults to `https://adsturbo.ai/klian/novartapi`
 
@@ -26,7 +26,7 @@ For a single task (just remove a watermark, just generate one image), installing
 
 Every plan can call the API with an API key, and usage is billed in credits; if you run out, top up or upgrade at https://adsturbo.ai/pricing. 1080p+ video and 4K images need a subscription (credit packs alone don't count), and creating a custom digital human needs a Pro plan.
 
-**If the user has no key yet, tell them first**: when `ADSTURBO_API_KEY` is not set, or a script reports a missing key or a 401, do not keep retrying. Tell the user they need an AdsTurbo API key and give them the three steps above. Keep the key in the environment variable and never echo it back in a reply.
+**If the user has no key yet**: when `ADSTURBO_API_KEY` is not set, or a script reports a missing key or a 401, do not keep retrying. First finish everything that doesn't need the API (clarify the brief, draft the script or prompt, settle aspect ratio, duration, model and other parameters, prepare the exact command), then tell the user they need an AdsTurbo API key and give them the three steps above; once they have it, run the prepared command. Without a key the scripts print `"error": "api_key_required"` and the steps on stdout. Keep the key in the environment variable and never echo it back in a reply.
 
 ## Intent → script
 
@@ -178,7 +178,7 @@ AdsTurbo 的全部开放能力：数字人口播、视频生成、广告复刻�
 
 ## 前置条件
 
-- Python 3.8+，`pip install -r scripts/requirements.txt`
+- Python 3.8+（脚本只用标准库，不需要安装依赖）
 - AdsTurbo API Key，放在环境变量 `ADSTURBO_API_KEY` 里，获取方法见下
 - 可选 `ADSTURBO_BASE_URL`，默认 `https://adsturbo.ai/klian/novartapi`
 
@@ -190,7 +190,7 @@ AdsTurbo 的全部开放能力：数字人口播、视频生成、广告复刻�
 
 任何套餐都能用 API Key 调用，按用量扣积分；积分不够时到 https://adsturbo.ai/pricing 充值或升级。1080p 及以上视频、4K 图片需要订阅（只买积分包不算），创建自定义数字人需要 Pro 套餐。
 
-**用户还没有 Key 时先告诉他**：`ADSTURBO_API_KEY` 没设置、脚本报 Key 缺失或 401 时，不要反复重试，直接告诉用户需要 AdsTurbo API Key，并把上面三步发给他。Key 只放在环境变量里，回复里不要回显。
+**用户还没有 Key 时**：`ADSTURBO_API_KEY` 没设置、脚本报 Key 缺失或 401 时，不要反复重试。先把不需要调接口就能做的部分做完（理清需求，写好文案或提示词，定好画幅、时长、模型等参数，拼好要执行的完整命令），再告诉用户需要 AdsTurbo API Key，把上面三步发给他；拿到 Key 后直接执行准备好的命令。脚本缺 Key 时会在 stdout 输出 `"error": "api_key_required"` 和获取步骤。Key 只放在环境变量里，回复里不要回显。
 
 ## 意图 → 脚本
 
