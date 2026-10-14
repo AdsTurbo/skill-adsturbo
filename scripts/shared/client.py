@@ -5,6 +5,9 @@ Covers the three response shapes the server can return:
   1. envelope success  {"ret": 1, "data": {"ent": {...}}}
   2. envelope failure  {"ret": <non-1>, "msg": "..."}  -- still HTTP 200
   3. auth failure      HTTP 401 with a plain-text body, no envelope at all
+
+Standard library only (urllib), so the scripts run anywhere Python 3.8+ does
+without a pip install step -- sandboxes and fresh agent environments included.
 """
 
 from __future__ import annotations
@@ -14,9 +17,10 @@ import mimetypes
 import os
 import sys
 import time
+import urllib.error
+import urllib.request
+import uuid
 from pathlib import Path
-
-import requests
 
 DEFAULT_BASE_URL = "https://adsturbo.ai/klian/novartapi"
 DEFAULT_POLL_INTERVAL = 10
@@ -31,6 +35,24 @@ TERMINAL_OK = "completed"
 PLAN_REQUIRED = 2103  # "Pro plan or above is required": Pro-only features such as custom digital humans
 SUBSCRIPTION_REQUIRED = 2100  # "Subscription required to proceed": 1080p+ video / 4K images
 TERMINAL_FAIL = "failed"
+
+USER_AGENT = "adsturbo-skill (+https://adsturbo.ai)"
+SIGNUP_URL = "https://adsturbo.ai?channel=github"
+API_KEY_STEPS = [
+    f"Sign up or log in at {SIGNUP_URL}",
+    "Open https://adsturbo.ai/iris/api (Workspace -> API) and click Create API Key",
+    "export ADSTURBO_API_KEY=<your key>",
+]
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Surface 3xx as an HTTPError: following it would turn the POST into a GET."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 class AdsTurboError(Exception):
@@ -56,43 +78,56 @@ class AdsTurboClient:
         self.base_url = raw_base.rstrip("/")
         if not self.api_key:
             raise AdsTurboAuthError(
-                "ADSTURBO_API_KEY is not set. Sign up at https://adsturbo.ai?channel=github, then create "
+                f"ADSTURBO_API_KEY is not set. Sign up at {SIGNUP_URL}, then create "
                 "a key at https://adsturbo.ai/iris/api (Workspace -> API -> Create API Key) and run: "
                 "export ADSTURBO_API_KEY=..."
             )
-        self.session = requests.Session()
-        self.session.headers.update({"Authorization": f"Bearer {self.api_key}"})
 
     # ---------- transport ----------
 
     def _url(self, path: str) -> str:
         return f"{self.base_url}{path}"
 
+    def _send(self, path: str, body: bytes, content_type: str, timeout: float) -> tuple[int, dict, str]:
+        """POST raw bytes; return (status, headers, text) for every HTTP status, raise only on network errors."""
+        request = urllib.request.Request(
+            self._url(path),
+            data=body,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": content_type,
+                "User-Agent": USER_AGENT,
+            },
+        )
+        try:
+            with _OPENER.open(request, timeout=timeout) as resp:
+                return resp.status, dict(resp.headers), resp.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as err:
+            return err.code, dict(err.headers or {}), err.read().decode("utf-8", "replace")
+
     @staticmethod
-    def _unwrap(resp: requests.Response) -> dict:
+    def _unwrap(status: int, headers: dict, text: str) -> dict:
         """Turn a raw response into the `ent` payload, or raise a typed error."""
-        if resp.status_code == 401:
+        if status == 401:
             raise AdsTurboAuthError(
                 "API key is invalid or expired. Check ADSTURBO_API_KEY, or create a new "
                 "key at https://adsturbo.ai/iris/api."
             )
-        if 300 <= resp.status_code < 400:
+        if 300 <= status < 400:
             # Following a redirect would downgrade POST to GET and surface as a
             # confusing 405. Point at the base URL instead, which is the real cause.
             raise AdsTurboError(
-                resp.status_code,
-                f"Base URL redirects to {resp.headers.get('Location', 'elsewhere')!r}. "
+                status,
+                f"Base URL redirects to {headers.get('Location', 'elsewhere')!r}. "
                 f"Set ADSTURBO_BASE_URL to the final address (default: {DEFAULT_BASE_URL}).",
             )
-        if resp.status_code >= 400:
-            raise AdsTurboError(
-                resp.status_code,
-                f"HTTP {resp.status_code}: {resp.text[:200] or 'no response body'}",
-            )
+        if status >= 400:
+            raise AdsTurboError(status, f"HTTP {status}: {text[:200] or 'no response body'}")
         try:
-            body = resp.json()
+            body = json.loads(text)
         except json.JSONDecodeError:
-            raise AdsTurboError(-1, f"Malformed response: {resp.text[:200]}") from None
+            raise AdsTurboError(-1, f"Malformed response: {text[:200]}") from None
 
         ret = body.get("ret", 0)
         if ret != 1:
@@ -105,17 +140,12 @@ class AdsTurboClient:
 
     def post(self, path: str, payload: dict | None = None) -> dict:
         """POST a JSON body and return the unwrapped `ent` payload."""
+        body = json.dumps(_drop_empty(payload or {}), ensure_ascii=False).encode("utf-8")
         try:
-            resp = self.session.post(
-                self._url(path),
-                json=_drop_empty(payload or {}),
-                headers={"Content-Type": "application/json"},
-                timeout=REQUEST_TIMEOUT,
-                allow_redirects=False,
-            )
-        except requests.RequestException as exc:
+            response = self._send(path, body, "application/json", REQUEST_TIMEOUT)
+        except OSError as exc:
             raise AdsTurboError(-1, f"Network error calling {path}: {exc}") from exc
-        return self._unwrap(resp)
+        return self._unwrap(*response)
 
     def upload(self, path: str, file_path: str | Path) -> dict:
         """POST a multipart file upload and return the unwrapped payload."""
@@ -125,17 +155,22 @@ class AdsTurboClient:
         # The part needs its own Content-Type: storage rejects an empty one
         # outright ("content type len 0").
         content_type = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        boundary = uuid.uuid4().hex
+        # ASCII filename in the header; the server only uses it to guess a missing type.
+        filename = target.name if target.name.isascii() else "upload" + target.suffix
+        filename = filename.replace('"', "_")
+        head = (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="data"; filename="{filename}"\r\n'
+            f"Content-Type: {content_type}\r\n\r\n"
+        ).encode("utf-8")
+        tail = f"\r\n--{boundary}--\r\n".encode("utf-8")
         try:
-            with target.open("rb") as handle:
-                resp = self.session.post(
-                    self._url(path),
-                    files={"data": (target.name, handle, content_type)},
-                    timeout=UPLOAD_TIMEOUT,
-                    allow_redirects=False,
-                )
-        except requests.RequestException as exc:
+            body = head + target.read_bytes() + tail
+            response = self._send(path, body, f"multipart/form-data; boundary={boundary}", UPLOAD_TIMEOUT)
+        except OSError as exc:
             raise AdsTurboError(-1, f"Network error uploading {target.name}: {exc}") from exc
-        return self._unwrap(resp)
+        return self._unwrap(*response)
 
     # ---------- async task helpers ----------
 
@@ -204,6 +239,8 @@ def run_cli(parser, handlers: dict) -> None:
         result = handlers[command](AdsTurboClient(), args)
     except AdsTurboAuthError as exc:
         print(f"Auth failed: {exc.msg}", file=sys.stderr)
+        # Structured on stdout too, so the agent can tell the user exactly what to do next.
+        emit({"ok": False, "error": "api_key_required", "message": exc.msg, "how_to_get_a_key": API_KEY_STEPS})
         sys.exit(2)
     except AdsTurboError as exc:
         print(f"Request failed: {exc.msg}", file=sys.stderr)

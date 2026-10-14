@@ -41,8 +41,9 @@ ClawHub also has one smaller package per capability (`adsturbo-digital-human`, `
 
 ```bash
 export ADSTURBO_API_KEY="your_api_key"
-pip install -r scripts/requirements.txt
 ```
+
+Python 3.8+ is all you need: the scripts use the standard library only.
 
 Optional: `ADSTURBO_BASE_URL`, default `https://adsturbo.ai/klian/novartapi`.
 
