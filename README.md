@@ -36,8 +36,12 @@ ClawHub also has one smaller package per capability (`adsturbo-digital-human`, `
 ## Setup
 
 - Python 3.8+
-- An AdsTurbo API key: sign up at https://adsturbo.ai?channel=github, then open https://adsturbo.ai/iris/api
-  (Workspace → API) and click **Create API Key**
+- An AdsTurbo account. You don't need to visit the website: on first use the agent asks for your
+  email, sends you a verification code and signs you up (or logs you in) right in the chat, then
+  saves an API key in `~/.config/adsturbo/credentials.json`. See `references/login.md`.
+
+Prefer an environment variable? Sign up at https://adsturbo.ai?channel=github, create a key at
+https://adsturbo.ai/iris/api (Workspace → API → **Create API Key**), and it takes precedence:
 
 ```bash
 export ADSTURBO_API_KEY="your_api_key"

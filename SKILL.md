@@ -1,10 +1,10 @@
 ---
 name: adsturbo
-description: AdsTurbo full toolkit: AI spokesperson video, video generation & extension, ad cloning, watermark removal, 4K upscaling, video translation, character swap, motion control, subtitles, AI image generation and e-commerce photos. Best for workflows spanning multiple capabilities. Requires an AdsTurbo API key, created at https://adsturbo.ai/iris/api. AdsTurbo 全能力入口：AI 数字人口播、视频生成与延长、广告复刻、去水印、4K 超分、视频翻译、换角色、动作控制、字幕、AI 图片生成与电商图。适合需要跨能力串联的完整创作流程。需要 AdsTurbo API Key，在 https://adsturbo.ai/iris/api 创建。
+description: AdsTurbo full toolkit: product-link ad videos, AI spokesperson video, video generation & extension, ad cloning, watermark removal, 4K upscaling, video translation, character swap, motion control, subtitles, AI image generation and e-commerce photos. Best for workflows spanning multiple capabilities. Requires an AdsTurbo account; users can sign up or log in right in the chat with an email code. AdsTurbo 全能力入口：贴商品链接出广告、AI 数字人口播、视频生成与延长、广告复刻、去水印、4K 超分、视频翻译、换角色、动作控制、字幕、AI 图片生成与电商图。适合需要跨能力串联的完整创作流程。需要 AdsTurbo 账号，可在对话里用邮箱验证码直接注册登录。
 ---
 # AdsTurbo AI Creation Suite
 
-The full set of AdsTurbo's open capabilities: digital human voiceover, video generation, ad cloning, video refinement and transformation, AI image creation.
+The full set of AdsTurbo's open capabilities: product-link ad videos, digital human voiceover, video generation, ad cloning, video refinement and transformation, AI image creation.
 
 ## When to use this skill
 
@@ -15,23 +15,32 @@ For a single task (just remove a watermark, just generate one image), installing
 ## Prerequisites
 
 - Python 3.8+ (the scripts use the standard library only; nothing to install)
-- An AdsTurbo API key in the environment variable `ADSTURBO_API_KEY` (see below for how to get one)
+- An AdsTurbo account. No account yet is fine: the user can sign up or log in right in the chat with their email and a verification code, and the scripts get an API key automatically (see below)
 - Optional `ADSTURBO_BASE_URL`, defaults to `https://adsturbo.ai/klian/novartapi`
 
-### Getting an API key
+### Logging in from the chat (signs up new users too)
 
-1. Sign up or sign in at https://adsturbo.ai?channel=github
-2. Open https://adsturbo.ai/iris/api (Workspace → API), click "Create API Key" and copy the key
-3. `export ADSTURBO_API_KEY=<your key>`
+On first use, or when a script prints `"error": "api_key_required"` or hits a 401, log the user in right here instead of sending them to the website:
+
+1. Ask for the user's email and run `python3 scripts/login.py start --email <email>`
+2. If it returns `"next": "enter_captcha"`: show the user the image at `captcha_url` (or the local file `captcha_file`), ask them to type the characters, then run `python3 scripts/login.py captcha --code <what they typed>`. The user must read and type the captcha themselves; never solve it on their behalf
+3. Once it returns `"next": "enter_email_code"`, ask the user for the code AdsTurbo emailed them (check spam too) and run `python3 scripts/login.py verify --code <code>`
+4. On success the API key is saved on this machine in `~/.config/adsturbo/credentials.json` and every script picks it up; just re-run the command that needed it
+
+A new email is signed up automatically; an existing user is simply logged in and no duplicate key is created. `login.py status` shows whether a key is available; run `login.py logout` before switching accounts. The old way still works too: sign up at https://adsturbo.ai?channel=github, create a key at https://adsturbo.ai/iris/api and `export ADSTURBO_API_KEY=<key>`; the environment variable takes precedence.
 
 Every plan can call the API with an API key, and usage is billed in credits; if you run out, top up or upgrade at https://adsturbo.ai/pricing. 1080p+ video and 4K images need a subscription (credit packs alone don't count), and creating a custom digital human needs a Pro plan.
 
-**If the user has no key yet**: when `ADSTURBO_API_KEY` is not set, or a script reports a missing key or a 401, do not keep retrying. First finish everything that doesn't need the API (clarify the brief, draft the script or prompt, settle aspect ratio, duration, model and other parameters, prepare the exact command), then tell the user they need an AdsTurbo API key and give them the three steps above; once they have it, run the prepared command. Without a key the scripts print `"error": "api_key_required"` and the steps on stdout. Keep the key in the environment variable and never echo it back in a reply.
+**If the user is not logged in yet**: do not keep retrying. First finish everything that doesn't need the API (clarify the brief, draft the script or prompt, settle aspect ratio, duration, model and other parameters, prepare the exact command), then log them in with the steps above and run the prepared command. If the captcha answer is wrong, run `start` again for a fresh image. Never echo the key back in a reply; script output only shows its last four characters.
 
 ## Intent → script
 
 ```
 What does the user want?
+│
+├─ Has a product link, wants an ad
+│   ├─ Paste the link, get the ad          → url2video.py create --product-url
+│   └─ Link can't be fetched, pass product data → url2video.py create --title ... --ad-type
 │
 ├─ Have someone read out a script
 │   ├─ Use a platform avatar     → digital_human.py actors → perform
@@ -75,6 +84,7 @@ What does the user want?
 
 | User says | Command |
 |---|---|
+| Product link to ad, turn this product page into a video | `url2video.py create` (tell the user the estimated credits before submitting) |
 | Digital human voiceover, have the avatar say this | `digital_human.py perform` |
 | Clone my likeness, make a digital human from my photo | `digital_human.py persona-create` |
 | Lip sync, sync lips to audio | `digital_human.py lipsync` |
@@ -102,6 +112,10 @@ What does the user want?
 Add `--no-wait` to an async command to get a `workspace_id`, then feed the previous step's output directly into the next step with `--workspace-id` — no need to download and re-upload:
 
 ```bash
+# Paste a product link → a 15-second ad with a spoken voiceover (720p is about 270 credits; confirm before submitting)
+python3 scripts/url2video.py create --product-url https://shop.example.com/products/linen-sheet-set \
+  --ad-type ugc --language English
+
 # Clone an ad → swap in your own spokesperson → translate to English
 python3 scripts/ad_clone.py analyze --video-url https://.../ref.mp4
 python3 scripts/ad_clone.py generate --prompt "<analysis result>" --no-wait
@@ -153,6 +167,7 @@ See [references/work.md](references/work.md) for details.
 |---|---|
 | [digital_human.md](references/digital_human.md) | Digital human, persona, lip sync, TTS |
 | [video_generation.md](references/video_generation.md) | Video generate/extend/edit + model comparison table |
+| [url2video.md](references/url2video.md) | Product link to ad video, credits, error codes |
 | [ad_clone.md](references/ad_clone.md) | Ad cloning, shot breakdown |
 | [video_enhance.md](references/video_enhance.md) | Watermark removal, upscaling, subtitles |
 | [video_transform.md](references/video_transform.md) | Character swap, motion control, translation |
@@ -162,13 +177,13 @@ See [references/work.md](references/work.md) for details.
 
 ## Scope boundaries
 
-Only the capabilities listed above are supported. The following are **not supported** — do not imply to the user that they can be done: one-click video from a product link, template-based video creation, TikTok data analytics, viral ad library lookup, video clipping and merging.
+Only the capabilities listed above are supported. The following are **not supported** — do not imply to the user that they can be done: template-based video creation, TikTok data analytics, viral ad library lookup, video clipping and merging.
 
 ---
 
 # AdsTurbo AI 创作全家桶
 
-AdsTurbo 的全部开放能力：数字人口播、视频生成、广告复刻、视频精修与改造、AI 图片创作。
+AdsTurbo 的全部开放能力：商品链接出广告、数字人口播、视频生成、广告复刻、视频精修与改造、AI 图片创作。
 
 ## 什么时候用这个 skill
 
@@ -179,23 +194,32 @@ AdsTurbo 的全部开放能力：数字人口播、视频生成、广告复刻�
 ## 前置条件
 
 - Python 3.8+（脚本只用标准库，不需要安装依赖）
-- AdsTurbo API Key，放在环境变量 `ADSTURBO_API_KEY` 里，获取方法见下
+- AdsTurbo 账号。没有也行：在对话里用邮箱 + 验证码就能注册或登录，脚本自动拿到 API Key，见下
 - 可选 `ADSTURBO_BASE_URL`，默认 `https://adsturbo.ai/klian/novartapi`
 
-### 获取 API Key
+### 在对话里登录（没有账号就顺便注册）
 
-1. 在 https://adsturbo.ai?channel=github 注册或登录
-2. 打开 https://adsturbo.ai/iris/api（工作台 → API），点「创建 API 密钥」，复制生成的 Key
-3. `export ADSTURBO_API_KEY=<你的 Key>`
+用户第一次用、或脚本输出 `"error": "api_key_required"` / 报 401 时，就在对话里帮用户登录，不用让他跳去网页：
+
+1. 问用户的邮箱，执行 `python3 scripts/login.py start --email <邮箱>`
+2. 如果返回 `"next": "enter_captcha"`：把 `captcha_url` 这张图（或本地文件 `captcha_file`）给用户看，请他照图输入字符，再执行 `python3 scripts/login.py captcha --code <用户输入>`。图形验证码必须由用户本人辨认输入，不要自己识别代填
+3. 返回 `"next": "enter_email_code"` 后，请用户去邮箱（也看看垃圾箱）找 AdsTurbo 发来的验证码，执行 `python3 scripts/login.py verify --code <验证码>`
+4. 成功后 API Key 保存在本机 `~/.config/adsturbo/credentials.json`，之后所有脚本自动使用，直接重跑刚才的命令
+
+新邮箱自动注册，老用户就是登录，不会重复创建 Key。`login.py status` 查看是否已登录，换账号先 `login.py logout`。也可以照旧在 https://adsturbo.ai?channel=github 注册后到 https://adsturbo.ai/iris/api 创建 Key 并 `export ADSTURBO_API_KEY=<Key>`，环境变量优先。
 
 任何套餐都能用 API Key 调用，按用量扣积分；积分不够时到 https://adsturbo.ai/pricing 充值或升级。1080p 及以上视频、4K 图片需要订阅（只买积分包不算），创建自定义数字人需要 Pro 套餐。
 
-**用户还没有 Key 时**：`ADSTURBO_API_KEY` 没设置、脚本报 Key 缺失或 401 时，不要反复重试。先把不需要调接口就能做的部分做完（理清需求，写好文案或提示词，定好画幅、时长、模型等参数，拼好要执行的完整命令），再告诉用户需要 AdsTurbo API Key，把上面三步发给他；拿到 Key 后直接执行准备好的命令。脚本缺 Key 时会在 stdout 输出 `"error": "api_key_required"` 和获取步骤。Key 只放在环境变量里，回复里不要回显。
+**用户还没登录时**：不要反复重试。先把不需要调接口就能做的部分做完（理清需求，写好文案或提示词，定好画幅、时长、模型等参数，拼好要执行的完整命令），再按上面的步骤在对话里登录，成功后直接执行准备好的命令。图形验证码输错时按提示重新 `start` 换一张图。Key 不要在回复里回显，脚本输出里只有末 4 位。
 
 ## 意图 → 脚本
 
 ```
 用户要什么？
+│
+├─ 有商品链接，要一条广告
+│   ├─ 贴链接直接出          → url2video.py create --product-url
+│   └─ 链接抓不到，改传商品信息 → url2video.py create --title ... --ad-type
 │
 ├─ 让一个人把文案念出来
 │   ├─ 用平台形象      → digital_human.py actors → perform
@@ -239,6 +263,7 @@ AdsTurbo 的全部开放能力：数字人口播、视频生成、广告复刻�
 
 | 用户说 | 命令 |
 |---|---|
+| 商品链接出广告、贴链接出片、商品页一键成片 | `url2video.py create`（提交前先告诉用户预计积分） |
 | 数字人口播、让数字人说这段话 | `digital_human.py perform` |
 | 克隆我的形象、用我的照片做数字人 | `digital_human.py persona-create` |
 | 对口型、口型同步 | `digital_human.py lipsync` |
@@ -266,6 +291,10 @@ AdsTurbo 的全部开放能力：数字人口播、视频生成、广告复刻�
 异步命令加 `--no-wait` 拿到 `workspace_id`，下一步用 `--workspace-id` 直接消费上一步的产物，不用下载再上传：
 
 ```bash
+# 贴商品链接 → 出一条带真人口播的 15 秒广告（720p 约 270 积分，提交前先确认）
+python3 scripts/url2video.py create --product-url https://shop.example.com/products/linen-sheet-set \
+  --ad-type ugc --language English
+
 # 复刻广告 → 换成自家代言人 → 翻译成英文
 python3 scripts/ad_clone.py analyze --video-url https://.../ref.mp4
 python3 scripts/ad_clone.py generate --prompt "<分析结果>" --no-wait
@@ -317,6 +346,7 @@ python3 scripts/upload.py file ./clip.mp4
 |---|---|
 | [digital_human.md](references/digital_human.md) | 数字人、persona、对口型、TTS |
 | [video_generation.md](references/video_generation.md) | 视频生成/延长/编辑 + 模型对照表 |
+| [url2video.md](references/url2video.md) | 商品链接出广告、积分、错误码 |
 | [ad_clone.md](references/ad_clone.md) | 广告复刻、拉片 |
 | [video_enhance.md](references/video_enhance.md) | 去水印、超分、字幕 |
 | [video_transform.md](references/video_transform.md) | 换角色、动作控制、翻译 |
@@ -326,4 +356,4 @@ python3 scripts/upload.py file ./clip.mp4
 
 ## 能力边界
 
-只承诺上面列出的能力。以下**不支持**，不要向用户暗示可以做：商品链接一键成片、模板化出片、TikTok 数据分析、爆款广告库查询、视频剪辑与合并。
+只承诺上面列出的能力。以下**不支持**，不要向用户暗示可以做：模板化出片、TikTok 数据分析、爆款广告库查询、视频剪辑与合并。
