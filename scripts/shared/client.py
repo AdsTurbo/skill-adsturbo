@@ -18,6 +18,7 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
@@ -39,10 +40,43 @@ TERMINAL_FAIL = "failed"
 USER_AGENT = "adsturbo-skill (+https://adsturbo.ai)"
 SIGNUP_URL = "https://adsturbo.ai?channel=github"
 API_KEY_STEPS = [
-    f"Sign up or log in at {SIGNUP_URL}",
-    "Open https://adsturbo.ai/iris/api (Workspace -> API) and click Create API Key",
-    "export ADSTURBO_API_KEY=<your key>",
+    "Ask the user for their email, then run: python3 scripts/login.py start --email <email>",
+    "If it returns next=enter_captcha, show the user the captcha image and run: python3 scripts/login.py captcha --code <what they typed>",
+    "Ask the user for the code AdsTurbo emailed them, then run: python3 scripts/login.py verify --code <code>",
+    "This signs them up (or logs them in) and saves an API key on this machine; then re-run the original command",
+    f"Fallback: sign up at {SIGNUP_URL}, create a key at https://adsturbo.ai/iris/api, export ADSTURBO_API_KEY=<key>",
 ]
+NO_KEY_MESSAGE = (
+    "No AdsTurbo API key yet. Sign the user up or log them in right here with "
+    "scripts/login.py (email + verification code), or set ADSTURBO_API_KEY."
+)
+CONFIG_DIR_ENV = "ADSTURBO_CONFIG_DIR"
+CREDENTIALS_FILE = "credentials.json"
+
+
+def config_dir() -> Path:
+    return Path(os.environ.get(CONFIG_DIR_ENV) or Path.home() / ".config" / "adsturbo")
+
+
+def resolve_base_url(base_url: str | None = None) -> str:
+    return (base_url or os.environ.get("ADSTURBO_BASE_URL", DEFAULT_BASE_URL)).rstrip("/")
+
+
+def site_origin(base_url: str) -> str:
+    """https://adsturbo.ai/klian/novartapi -> https://adsturbo.ai: keys are saved per site."""
+    parts = urllib.parse.urlsplit(base_url)
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+def load_saved_key(base_url: str) -> str:
+    """The key scripts/login.py saved for this site, or "" when there is none."""
+    path = config_dir() / CREDENTIALS_FILE
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    entry = saved.get(site_origin(base_url)) if isinstance(saved, dict) else None
+    return entry.get("api_key", "") if isinstance(entry, dict) else ""
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -73,15 +107,10 @@ class AdsTurboAuthError(AdsTurboError):
 
 class AdsTurboClient:
     def __init__(self, api_key: str | None = None, base_url: str | None = None):
-        self.api_key = api_key or os.environ.get("ADSTURBO_API_KEY", "")
-        raw_base = base_url or os.environ.get("ADSTURBO_BASE_URL", DEFAULT_BASE_URL)
-        self.base_url = raw_base.rstrip("/")
+        self.base_url = resolve_base_url(base_url)
+        self.api_key = api_key or os.environ.get("ADSTURBO_API_KEY", "") or load_saved_key(self.base_url)
         if not self.api_key:
-            raise AdsTurboAuthError(
-                f"ADSTURBO_API_KEY is not set. Sign up at {SIGNUP_URL}, then create "
-                "a key at https://adsturbo.ai/iris/api (Workspace -> API -> Create API Key) and run: "
-                "export ADSTURBO_API_KEY=..."
-            )
+            raise AdsTurboAuthError(NO_KEY_MESSAGE)
 
     # ---------- transport ----------
 
@@ -111,8 +140,8 @@ class AdsTurboClient:
         """Turn a raw response into the `ent` payload, or raise a typed error."""
         if status == 401:
             raise AdsTurboAuthError(
-                "API key is invalid or expired. Check ADSTURBO_API_KEY, or create a new "
-                "key at https://adsturbo.ai/iris/api."
+                "API key is invalid or expired. Log in again with scripts/login.py "
+                "(email + verification code), or check ADSTURBO_API_KEY."
             )
         if 300 <= status < 400:
             # Following a redirect would downgrade POST to GET and surface as a
