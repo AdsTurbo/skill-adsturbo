@@ -1,6 +1,6 @@
 # AdsTurbo Skill
 
-Agent skill for the [AdsTurbo Open API](https://adsturbo.ai/open-api): Python scripts plus instructions an agent (Claude Code, Codex, OpenClaw and others) can use to make ad creatives end to end.
+Agent skill for the [AdsTurbo Open API](https://adsturbo.ai/open-api?channel=thc_github_skill): Python scripts plus instructions an agent (Claude Code, Codex, OpenClaw and others) can use to make ad creatives end to end.
 
 - AI spokesperson videos: platform avatars, a custom avatar cloned from your photo and voice, or lip-sync a single portrait
 - Video generation: text / image to video, first-and-last-frame, extend or edit an existing clip
@@ -40,8 +40,8 @@ ClawHub also has one smaller package per capability (`adsturbo-digital-human`, `
   email, sends you a verification code and signs you up (or logs you in) right in the chat, then
   saves an API key in `~/.config/adsturbo/credentials.json`. See `references/login.md`.
 
-Prefer an environment variable? Sign up at https://adsturbo.ai?channel=github, create a key at
-https://adsturbo.ai/iris/api (Workspace → API → **Create API Key**), and it takes precedence:
+Prefer an environment variable? Sign up at https://adsturbo.ai/?channel=thc_github_skill, create a key at
+https://adsturbo.ai/iris/api?channel=thc_github_skill (Workspace → API → **Create API Key**), and it takes precedence:
 
 ```bash
 export ADSTURBO_API_KEY="your_api_key"
@@ -51,7 +51,7 @@ Python 3.8+ is all you need: the scripts use the standard library only.
 
 Optional: `ADSTURBO_BASE_URL`, default `https://adsturbo.ai/klian/novartapi`.
 
-Every plan can use the API and usage is billed in credits (top up or upgrade at https://adsturbo.ai/pricing). 1080p+ video and 4K images need a subscription, and creating a custom digital human needs a Pro plan.
+Every plan can use the API and usage is billed in credits (top up or upgrade at https://adsturbo.ai/pricing?channel=thc_github_skill). 1080p+ video and 4K images need a subscription, and creating a custom digital human needs a Pro plan.
 
 ## What is inside
 
@@ -82,13 +82,13 @@ Video tasks are asynchronous. The scripts submit and then poll until the result 
 
 ## Links
 
-- Website: [adsturbo.ai](https://adsturbo.ai)
-- Open API: [adsturbo.ai/open-api](https://adsturbo.ai/open-api)
+- Website: [adsturbo.ai](https://adsturbo.ai/?channel=thc_github_skill)
+- Open API: [adsturbo.ai/open-api](https://adsturbo.ai/open-api?channel=thc_github_skill)
 - API reference: [doc.adsturbo.ai](https://doc.adsturbo.ai)
 
 ## 中文说明
 
-AdsTurbo 开放接口的 agent skill：数字人口播、视频生成、广告复刻（含可改台词、换人换货的草稿流程）、视频精修与改造、AI 图片创作。安装方式同上，国内用户也可以在 [skillhub.cn](https://skillhub.cn) 搜索「AdsTurbo」安装。使用前先在 https://adsturbo.ai?channel=github 注册，再到 https://adsturbo.ai/iris/api（工作台 → API）点「创建 API 密钥」，把 Key 设到 `ADSTURBO_API_KEY` 环境变量。完整接口文档见 [doc.adsturbo.ai](https://doc.adsturbo.ai)。
+AdsTurbo 开放接口的 agent skill：数字人口播、视频生成、广告复刻（含可改台词、换人换货的草稿流程）、视频精修与改造、AI 图片创作。安装方式同上，国内用户也可以在 [skillhub.cn](https://skillhub.cn) 搜索「AdsTurbo」安装。使用前先在 https://adsturbo.ai/?channel=thc_github_skill 注册，再到 https://adsturbo.ai/iris/api?channel=thc_github_skill（工作台 → API）点「创建 API 密钥」，把 Key 设到 `ADSTURBO_API_KEY` 环境变量。完整接口文档见 [doc.adsturbo.ai](https://doc.adsturbo.ai)。
 
 ## License
 
